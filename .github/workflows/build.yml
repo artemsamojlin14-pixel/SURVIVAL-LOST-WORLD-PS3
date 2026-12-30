@@ -18,25 +18,60 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y curl make
+          sudo apt-get install -y curl make python3
 
       - name: Download PS3DEV
         run: |
           set -e
+          mkdir -p "$RUNNER_TEMP/ps3dev"
+
           curl -fL \
             "https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-28/ps3dev-linux-X64.tar.gz" \
-            -o ps3dev.tar.gz
+            -o "$RUNNER_TEMP/ps3dev.tar.gz"
 
-          mkdir -p "$GITHUB_WORKSPACE/ps3dev"
-          tar -xzf ps3dev.tar.gz -C "$GITHUB_WORKSPACE"
+          tar -xzf "$RUNNER_TEMP/ps3dev.tar.gz" \
+            -C "$RUNNER_TEMP/ps3dev"
 
-      - name: Configure SDK
+      - name: Locate SDK
+        shell: bash
         run: |
-          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
-          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
-          echo "$GITHUB_WORKSPACE/ps3dev/bin" >> "$GITHUB_PATH"
-          echo "$GITHUB_WORKSPACE/ps3dev/ppu/bin" >> "$GITHUB_PATH"
-          echo "$GITHUB_WORKSPACE/ps3dev/spu/bin" >> "$GITHUB_PATH"
+          set -e
+
+          ROOT="$RUNNER_TEMP/ps3dev"
+
+          HEADER=$(find "$ROOT" -type f \
+            -name ppu-types.h -print -quit)
+
+          RULES=$(find "$ROOT" -type f \
+            -name ppu_rules -print -quit)
+
+          COMPILER=$(find "$ROOT" -type f \
+            -name ppu-gcc -print -quit)
+
+          if [ -z "$HEADER" ]; then
+            echo "ERROR: ppu-types.h not found"
+            find "$ROOT" -maxdepth 5 -type d
+            exit 1
+          fi
+
+          if [ -z "$RULES" ] || [ -z "$COMPILER" ]; then
+            echo "ERROR: SDK files missing"
+            exit 1
+          fi
+
+          PSL1GHT=$(dirname "$RULES")
+          PS3DEV=$(dirname "$(dirname "$COMPILER")")
+
+          echo "PSL1GHT=$PSL1GHT" >> "$GITHUB_ENV"
+          echo "PS3DEV=$PS3DEV" >> "$GITHUB_ENV"
+
+          echo "$PS3DEV/bin" >> "$GITHUB_PATH"
+          echo "$PS3DEV/ppu/bin" >> "$GITHUB_PATH"
+          echo "$PS3DEV/spu/bin" >> "$GITHUB_PATH"
+
+          echo "Header: $HEADER"
+          echo "Rules: $RULES"
+          echo "Compiler: $COMPILER"
 
       - name: Verify SDK
         run: |
@@ -44,17 +79,16 @@ jobs:
           ppu-gcc --version
           test -f "$PSL1GHT/ppu/include/ppu-types.h"
           test -f "$PSL1GHT/ppu_rules"
-          echo "PS3 SDK is ready"
 
-      - name: Build ELF and SELF
+      - name: Build
         run: |
           make
 
-      - name: Build PKG
+      - name: Package
         run: |
           make survival.pkg
 
-      - name: Upload game
+      - name: Upload
         uses: actions/upload-artifact@v4
         with:
           name: SURVIVAL-LOST-WORLD-PS3
