@@ -1,8 +1,17 @@
-TARGET = survival
-TITLE = SURVIVAL: LOST WORLD
+.SUFFIXES:
 
-OBJS = Main.o
+TITLE := SURVIVAL: LOST WORLD
+APPID := SURV00001
 
-BUILD_PRX = 0
+ifeq ($(strip $(PSL1GHT)),)
+$(error PSL1GHT is not set)
+endif
 
 include $(PSL1GHT)/ppu_rules
+
+TARGET := survival
+BUILD := build
+SOURCES := .
+DATA :=
+INCLUDES := .
+BUILD_PRX := 0
