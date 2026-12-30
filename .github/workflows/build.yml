@@ -29,4 +29,5 @@ jobs:
           export PSL1GHT="$PS3DEV"
           export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
           ppu-gcc --version
+          make
           pkg --help
