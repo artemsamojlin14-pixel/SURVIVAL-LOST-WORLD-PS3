@@ -17,27 +17,22 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git make gcc g++ autoconf automake \
-            bison flex libelf-dev libncurses-dev patch python3 wget \
-            zlib1g-dev libtool libtool-bin bzip2 libgmp-dev pkg-config texinfo
+          sudo apt-get install -y curl zstd
 
-      - name: Install PS3 toolchain
+      - name: Download PS3DEV
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/ps3dev"
-          curl -fL https://cdn.hddj.top/ps3dev/ps3toolchain/releases/download/2026-06-09/ps3dev-92534e60-ubuntu-latest.tar.gz | tar xz
-          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> $GITHUB_ENV
-          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> $GITHUB_ENV
-          echo "$GITHUB_WORKSPACE/ps3dev/bin" >> $GITHUB_PATH
-          echo "$GITHUB_WORKSPACE/ps3dev/ppu/bin" >> $GITHUB_PATH
-          echo "$GITHUB_WORKSPACE/ps3dev/spu/bin" >> $GITHUB_PATH
+          mkdir -p "$RUNNER_TEMP/ps3dev"
+          curl -fL https://github.com/ps3dev/ps3dev/releases/latest/download/ps3dev-linux-X64.tar.gz -o "$RUNNER_TEMP/ps3dev.tar.gz"
+          tar -xzf "$RUNNER_TEMP/ps3dev.tar.gz" -C "$RUNNER_TEMP/ps3dev"
+          find "$RUNNER_TEMP/ps3dev" -name ppu-types.h
 
-      - name: Build and install PSL1GHT
+      - name: Configure SDK
         run: |
-          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git PSL1GHT-src
-          cd PSL1GHT-src
-          make install-ctrl
-          make -j2
-          make install
+          echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/ps3dev/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/ps3dev/ppu/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/ps3dev/spu/bin" >> "$GITHUB_PATH"
 
       - name: Verify SDK
         run: |
@@ -45,17 +40,16 @@ jobs:
           test -f "$PSL1GHT/ppu/include/ppu-types.h"
           test -f "$PSL1GHT/ppu_rules"
 
-      - name: Build game
+      - name: Build
         run: |
           make
-          make survival.pkg
 
-      - name: Upload package
+      - name: Upload build
         uses: actions/upload-artifact@v4
         with:
-          name: SURVIVAL-LOST-WORLD
+          name: survival-build
           path: |
-            *.pkg
-            *.self
             *.elf
+            *.self
+            *.pkg
           if-no-files-found: error
