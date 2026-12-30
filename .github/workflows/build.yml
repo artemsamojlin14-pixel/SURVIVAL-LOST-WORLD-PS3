@@ -1,5 +1,5 @@
 
-name: SURVIVAL LOST WORLD PS3
+name: Build SURVIVAL LOST WORLD
 
 on:
   workflow_dispatch:
@@ -11,45 +11,42 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download game source
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y curl git make
+          sudo apt-get install -y git make gcc g++ autoconf automake bison flex \
+            libelf-dev libncurses-dev patch python3 wget zlib1g-dev \
+            libtool libtool-bin bzip2 libgmp-dev pkg-config texinfo
 
-      - name: Download PS3DEV
-              - name: Find PSL1GHT headers
+      - name: Install PS3DEV and PSL1GHT
         run: |
-          echo "PS3DEV=$PS3DEV"
-          echo "PSL1GHT=$PSL1GHT"
-          find "$PS3DEV" -name ppu-types.h -o -name ppu_rules -o -name base_rules
-        run: |
-          curl -fL https://cdn.hddj.top/ps3dev/ps3toolchain/releases/download/2026-06-09/ps3dev-92534e60-ubuntu-latest.tar.gz | tar xz
-
-      - name: Configure environment
-        run: |
+          git clone --depth 1 https://github.com/ps3dev/ps3dev.git ps3dev
+          cd ps3dev
+          git submodule update --init --recursive
           echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> $GITHUB_ENV
           echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> $GITHUB_ENV
           echo "$GITHUB_WORKSPACE/ps3dev/bin" >> $GITHUB_PATH
           echo "$GITHUB_WORKSPACE/ps3dev/ppu/bin" >> $GITHUB_PATH
           echo "$GITHUB_WORKSPACE/ps3dev/spu/bin" >> $GITHUB_PATH
 
-      - name: Check SDK
+      - name: Verify SDK
         run: |
-          ppu-gcc --version
+          find "$PSL1GHT" -name ppu-types.h
           test -f "$PSL1GHT/ppu/include/ppu-types.h"
+          test -f "$PSL1GHT/ppu_rules"
 
       - name: Build
-        run: |
-          make
+        run: make
 
-      - name: Upload build
+      - name: Upload files
         uses: actions/upload-artifact@v4
         with:
           name: survival-build
           path: |
             *.elf
             *.self
-          if-no-files-found: warn
+            *.pkg
+          if-no-files-found: error
