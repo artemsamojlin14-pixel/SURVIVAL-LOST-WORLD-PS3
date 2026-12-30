@@ -1,4 +1,4 @@
-name: Build PS3 Game
+name: Prepare PS3 Toolchain
 
 on:
   workflow_dispatch:
@@ -6,17 +6,18 @@ on:
     branches: [main]
 
 jobs:
-  build:
+  prepare:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - name: Install dependencies
+    steps:
+      - name: Check system
+        run: uname -a
+
+      - name: Find official PS3DEV releases
         run: |
           sudo apt-get update
-          sudo apt-get install -y git make
-
-      - name: Check project
-        run: |
-          echo "SURVIVAL: LOST WORLD"
-          ls -la
+          sudo apt-get install -y curl jq
+          curl -fsSL \
+            https://api.github.com/repos/ps3dev/ps3dev/releases/latest \
+            -o release.json
+          jq -r '.assets[] | "\(.name) \(.browser_download_url)"' release.json
