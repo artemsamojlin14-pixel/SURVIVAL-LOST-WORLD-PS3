@@ -1,7 +1,7 @@
 TARGET = survival
 TITLE = SURVIVAL: LOST WORLD
 
-OBJS = main.o
+OBJS = Main.o
 
 BUILD_PRX = 0
 
