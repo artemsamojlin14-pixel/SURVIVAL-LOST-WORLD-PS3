@@ -4,7 +4,8 @@ name: Build SURVIVAL LOST WORLD
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
@@ -17,22 +18,81 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y curl zstd
+          sudo apt-get install -y curl python3 tar zstd
 
-      - name: Download PS3DEV
+      - name: Download official PS3DEV
+        shell: bash
         run: |
+          set -e
+
           mkdir -p "$RUNNER_TEMP/ps3dev"
-          curl -fL https://github.com/ps3dev/ps3dev/releases/latest/download/ps3dev-linux-X64.tar.gz -o "$RUNNER_TEMP/ps3dev.tar.gz"
-          tar -xzf "$RUNNER_TEMP/ps3dev.tar.gz" -C "$RUNNER_TEMP/ps3dev"
-          find "$RUNNER_TEMP/ps3dev" -name ppu-types.h
 
-      - name: Configure SDK
+          curl -fsSL \
+            https://api.github.com/repos/ps3dev/ps3dev/releases/latest \
+            -o "$RUNNER_TEMP/release.json"
+
+          URL=$(python3 -c '
+          import json
+          with open("'"$RUNNER_TEMP"'/release.json") as f:
+              data = json.load(f)
+          assets = data.get("assets", [])
+          for asset in assets:
+              name = asset["name"].lower()
+              if "ubuntu-latest" in name and (
+                  name.endswith(".tar.gz") or
+                  name.endswith(".tar.xz") or
+                  name.endswith(".tar.zst")
+              ):
+                  print(asset["browser_download_url"])
+                  break
+          ')
+
+          if [ -z "$URL" ]; then
+            echo "Linux archive not found. Available files:"
+            python3 -c '
+          import json
+          d=json.load(open("'"$RUNNER_TEMP"'/release.json"))
+          print("\n".join(a["name"] for a in d.get("assets", [])))
+          '
+            exit 1
+          fi
+
+          echo "Downloading: $URL"
+          curl -fL "$URL" -o "$RUNNER_TEMP/ps3dev.tar"
+          tar -xf "$RUNNER_TEMP/ps3dev.tar" -C "$RUNNER_TEMP/ps3dev"
+
+      - name: Find SDK folders
+        shell: bash
         run: |
-          echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
-          echo "PSL1GHT=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/ps3dev/bin" >> "$GITHUB_PATH"
-          echo "$RUNNER_TEMP/ps3dev/ppu/bin" >> "$GITHUB_PATH"
-          echo "$RUNNER_TEMP/ps3dev/spu/bin" >> "$GITHUB_PATH"
+          set -e
+
+          HEADER=$(find "$RUNNER_TEMP/ps3dev" \
+            -type f -name ppu-types.h -print -quit)
+
+          COMPILER=$(find "$RUNNER_TEMP/ps3dev" \
+            -type f -name ppu-gcc -print -quit)
+
+          if [ -z "$HEADER" ] || [ -z "$COMPILER" ]; then
+            echo "SDK files were not found in the archive."
+            find "$RUNNER_TEMP/ps3dev" -maxdepth 5 -type f | head -100
+            exit 1
+          fi
+
+          PSL1GHT=$(dirname "$(dirname "$(dirname "$HEADER")")")
+          PS3DEV=$(dirname "$(dirname "$COMPILER")")
+
+          test -f "$PSL1GHT/ppu_rules"
+          test -f "$PSL1GHT/base_rules"
+
+          echo "PSL1GHT=$PSL1GHT" >> "$GITHUB_ENV"
+          echo "PS3DEV=$PS3DEV" >> "$GITHUB_ENV"
+
+          echo "$PS3DEV/bin" >> "$GITHUB_PATH"
+          echo "$PS3DEV/ppu/bin" >> "$GITHUB_PATH"
+          echo "$PS3DEV/spu/bin" >> "$GITHUB_PATH"
+
+          echo "PS3DEV: $PS3DEV"
+          echo "PSL1GHT: $PSL1GHT"
 
       - name: Verify SDK
         run: |
@@ -40,16 +100,17 @@ jobs:
           test -f "$PSL1GHT/ppu/include/ppu-types.h"
           test -f "$PSL1GHT/ppu_rules"
 
-      - name: Build
+      - name: Build game
         run: |
           make
+          make survival.pkg
 
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
-          name: survival-build
+          name: SURVIVAL-LOST-WORLD
           path: |
-            *.elf
-            *.self
             *.pkg
+            *.self
+            *.elf
           if-no-files-found: error
