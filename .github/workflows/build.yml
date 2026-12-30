@@ -1,0 +1,22 @@
+name: Build PS3 Game
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git make
+
+      - name: Check project
+        run: |
+          echo "SURVIVAL: LOST WORLD"
+          ls -la
