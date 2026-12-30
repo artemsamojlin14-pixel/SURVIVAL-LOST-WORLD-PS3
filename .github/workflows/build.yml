@@ -1,4 +1,4 @@
-name: Prepare PS3 Toolchain
+name: Check PS3DEV
 
 on:
   workflow_dispatch:
@@ -10,14 +10,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check system
-        run: uname -a
+      - name: Checkout game
+        uses: actions/checkout@v4
 
-      - name: Find official PS3DEV releases
+      - name: Download PS3DEV source
         run: |
-          sudo apt-get update
-          sudo apt-get install -y curl jq
-          curl -fsSL \
-            https://api.github.com/repos/ps3dev/ps3dev/releases/latest \
-            -o release.json
-          jq -r '.assets[] | "\(.name) \(.browser_download_url)"' release.json
+          git clone --depth 1 https://github.com/ps3dev/ps3dev.git
+          ls -la ps3dev
+
+      - name: Check PS3 toolchain source
+        run: |
+          git ls-remote https://github.com/ps3dev/ps3toolchain.git HEAD
+          git ls-remote https://github.com/ps3dev/PSL1GHT.git HEAD
